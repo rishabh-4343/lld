@@ -90,5 +90,64 @@ class Enemy{
 
 
     public:
+    Enemy( string name, Stats stats, unique_ptr<Weapon> weapon) :
+    name_(move(name)), stats_(stats), weapon_(move(weapon)) {}
+
+
+    virtual ~Enemy()=default();
+
+
+    Enemy(const Enemy& other):
+    name_(other.name_);
+    stats_(other.stats_);
+    weapon_(other.weapon_? other.weapon_-> clone() : nullptr()){}
+
+
+    Enemy& operator=(const Enemy& ) = delete;
+
+    virtual unique_ptr<Enemy> clone() const=0;
+
+
+    void setName(string n) { name_ = std::move(n); }
+    void setWeapon(unique_ptr<Weapon> w) { weapon_ = std::move(w); }
+    const Weapon* weapon() const { return weapon_.get(); }
+
+    void describe() const {
+        cout << name_ << " atk=" << stats_.attack << " def=" << stats_.defense
+             << " weapon=" << (weapon_ ? weapon_->name() : "none")
+             << " (weapon at " << weapon_.get() << ")\n";
+    }
+
+
     
+
+    private:
+        string name_;
+        Stats stats_;
+        unique_ptr<Weapon> weapon_;
+};
+
+class Goblin : public Enemy {
+    public:
+        Goblin() : Enemy("goblin", Stats{5, 2}, make_unique<Sword>()) {}
+        // make_unique<Goblin>(*this) runs Goblin's implicit copy constructor,
+        // which calls Enemy's hand-written copy constructor above.
+        unique_ptr<Enemy> clone() const override { return make_unique<Goblin>(*this); }
+    };
+
+
+
+int main() {
+    Goblin original;
+    unique_ptr<Enemy> copy = original.clone();
+
+    cout << "== Right after cloning ==\n";
+    original.describe();
+    copy->describe();                                  // different weapon address = deep copy
+
+    cout << "\n== Swap the copy's weapon to a bow ==\n";
+    copy->setWeapon(make_unique<Bow>());
+    original.describe();                               // original keeps its sword
+    copy->describe();
+    return 0;
 }
